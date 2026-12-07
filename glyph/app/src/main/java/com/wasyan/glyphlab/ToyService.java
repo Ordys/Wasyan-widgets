@@ -19,14 +19,14 @@ public abstract class ToyService extends Service implements SensorEventListener 
  private GlyphMatrixManager gm; private boolean active,ready; private int ticks,variant; private long reaction,started,traffic=-1,lastTrafficTime;
  private double rate; private SensorManager sensors; private int[] pixels=new int[625];
  private final Messenger messenger=new Messenger(new Handler(Looper.getMainLooper()){
- @Override public void handleMessage(Message msg){if(msg.what==GlyphToy.MSG_GLYPH_TOY && GlyphToy.EVENT_CHANGE.equals(msg.getData().getString(GlyphToy.MSG_GLYPH_TOY_DATA))){variant++; reaction=SystemClock.elapsedRealtime()+3000;if(ready) draw();}else super.handleMessage(msg);}
+ @Override public void handleMessage(Message msg){if(msg.what==GlyphToy.MSG_GLYPH_TOY && GlyphToy.EVENT_CHANGE.equals(msg.getData().getString(GlyphToy.MSG_GLYPH_TOY_DATA))){variant++; reaction=SystemClock.elapsedRealtime()+3000;if(ready) safeDraw();}else super.handleMessage(msg);}
  });
- private final Runnable loop=new Runnable(){public void run(){if(!active||!ready)return;try{draw();}catch(RuntimeException e){android.util.Log.w("GlyphLab","Frame failed",e);}if(active&&ready)h.postDelayed(this,mode()==1?1000:mode()==3?450:250);}};
+ private final Runnable loop=new Runnable(){public void run(){if(!active||!ready)return;safeDraw();if(active&&ready)h.postDelayed(this,mode()==1?1000:mode()==3?450:250);}};
  @Override public IBinder onBind(Intent intent){active=true;ready=false;ticks=0;variant=0;started=SystemClock.elapsedRealtime();traffic=-1;reaction=0;
   if(mode()==0){sensors=(SensorManager)getSystemService(SENSOR_SERVICE);if(sensors!=null){Sensor a=sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);if(a!=null)sensors.registerListener(this,a,SensorManager.SENSOR_DELAY_NORMAL);}}
   gm=GlyphMatrixManager.getInstance(getApplicationContext());gm.init(new GlyphMatrixManager.Callback(){public void onServiceConnected(ComponentName n){if(!active||gm==null)return;gm.register(Glyph.DEVICE_23112);ready=true;h.removeCallbacks(loop);h.post(loop);}public void onServiceDisconnected(ComponentName n){ready=false;h.removeCallbacks(loop);}});return messenger.getBinder();
  }
- private void stop(){active=false;ready=false;h.removeCallbacks(loop);if(sensors!=null){sensors.unregisterListener(this);sensors=null;}if(gm!=null){try{gm.setMatrixFrame(new int[625]);gm.unInit();}catch(RuntimeException ignored){}gm=null;}}
+ private void stop(){active=false;ready=false;h.removeCallbacks(loop);if(sensors!=null){sensors.unregisterListener(this);sensors=null;}if(gm!=null){try{gm.setMatrixFrame(new int[625]);gm.unInit();}catch(Exception ignored){}gm=null;}}
  @Override public boolean onUnbind(Intent i){stop();return false;} @Override public void onDestroy(){stop();super.onDestroy();}
  public void onAccuracyChanged(Sensor s,int a){} public void onSensorChanged(SensorEvent e){float[] v=e.values;if(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]>400)reaction=SystemClock.elapsedRealtime()+2500;}
  private void dot(int x,int y,int b){if(x>=0&&x<25&&y>=0&&y<25&&(x-12)*(x-12)+(y-12)*(y-12)<=144)pixels[y*25+x]=Math.max(0,Math.min(255,b));}
@@ -36,7 +36,8 @@ public abstract class ToyService extends Service implements SensorEventListener 
  private static final String[] FONT={"111101101101111","010110010010111","111001111100111","111001111001111","101101111001001","111100111001111","111100111101111","111001010010010","111101111101111","111101111001111"};
  private void number(String s,int y){int x=(25-(s.length()*4-1))/2;for(char c:s.toCharArray()){String f=c>='0'&&c<='9'?FONT[c-'0']:c=='W'?"101101101111101":c=='-'?"000000111000000":c=='%'?"101001010100101":"000000000000000";for(int i=0;i<15;i++)if(f.charAt(i)=='1')dot(x+i%3,y+i/3,255);x+=4;}}
  private Intent battery(){return registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));}
- private void draw(){Arrays.fill(pixels,0);ticks++;long now=SystemClock.elapsedRealtime();switch(mode()){case 0:pet(now);break;case 1:power();break;case 2:radar(now);break;case 3:doom();break;}gm.setMatrixFrame(pixels);}
+ private void safeDraw(){try{draw();}catch(Exception e){android.util.Log.w("GlyphLab","Frame failed",e);}}
+ private void draw() throws GlyphException {Arrays.fill(pixels,0);ticks++;long now=SystemClock.elapsedRealtime();switch(mode()){case 0:pet(now);break;case 1:power();break;case 2:radar(now);break;case 3:doom();break;}gm.setMatrixFrame(pixels);}
  private void pet(long now){Intent b=battery();int level=b==null?100:b.getIntExtra(BatteryManager.EXTRA_LEVEL,100);int temp=b==null?0:b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,0);boolean charging=b!=null&&b.getIntExtra(BatteryManager.EXTRA_PLUGGED,0)!=0;
   boolean surprised=now<reaction, sleepy=now-started>45000, blink=ticks%20==0||sleepy;
   ring(10,55);line(5,6,7,3,200);line(17,3,19,6,200);
