@@ -20,11 +20,14 @@ public abstract class ToyService extends Service implements SensorEventListener 
  public static class Music extends ToyService { protected int mode(){return 5;} }
  protected abstract int mode();
  private SpotifyControl musicControl;
+ private LiquidVinyl vinyl;
  private void drawMusic(){if(musicControl==null)return;int state=musicControl.state();
-  if(state==3){line(7,7,17,17,255);line(7,17,17,7,255);return;}
-  if(state==1){ring(10,45);int a=ticks%24;dot(12+(int)Math.round(10*Math.cos(a*Math.PI/12)),12+(int)Math.round(10*Math.sin(a*Math.PI/12)),255);return;}
-  if(state==2){for(int i=0;i<5;i++){int x=6+i*3;int height=3+(int)(4*(1+Math.sin(ticks*.6+i*1.5)));line(x,18,x,18-height,200);line(x+1,18,x+1,18-height,200);}return;}
-  ring(10,210);for(int j=0;j<3;j++){int start=5+j,end=19-j;for(int x=start;x<=end;x++){int y=8+4*j+(int)Math.round((x-12)*(x-12)/42.0)+((x-12)>0?1:0);dot(x,y,255);dot(x,y+1,255);}}
+  if(state==3){if(vinyl!=null)vinyl.release();line(7,7,17,17,255);line(7,17,17,7,255);return;}
+  if(state==1){if(vinyl!=null)vinyl.release();ring(10,45);int a=ticks%24;dot(12+(int)Math.round(10*Math.cos(a*Math.PI/12)),12+(int)Math.round(10*Math.sin(a*Math.PI/12)),255);return;}
+  if(vinyl!=null){android.content.SharedPreferences prefs=getSharedPreferences("spotify",0);
+   if(state==2||musicControl.progress()>=0)vinyl.draw(pixels,state==2,musicControl.progress(),prefs.getBoolean("audioReactive",true),prefs.getFloat("sensitivity",1f),musicControl.trackFlash());
+   else{ring(10,80);line(10,8,10,16,220);line(10,8,16,12,220);line(16,12,10,16,220);}
+  }
  }
 
  private MediaPlayer voice; private int[] portrait;
@@ -49,12 +52,12 @@ public abstract class ToyService extends Service implements SensorEventListener 
  private final Messenger messenger=new Messenger(new Handler(Looper.getMainLooper()){
  @Override public void handleMessage(Message msg){if(msg.what==GlyphToy.MSG_GLYPH_TOY && GlyphToy.EVENT_CHANGE.equals(msg.getData().getString(GlyphToy.MSG_GLYPH_TOY_DATA))){if(!active)return;variant++; reaction=SystemClock.elapsedRealtime()+3000;if(mode()==4)playVoice();if(mode()==5&&musicControl!=null)musicControl.press();if(ready) safeDraw();}else super.handleMessage(msg);}
  });
- private final Runnable loop=new Runnable(){public void run(){if(!active||!ready)return;safeDraw();if(active&&ready)h.postDelayed(this,mode()==1?1000:mode()==3?450:250);}};
- @Override public IBinder onBind(Intent intent){active=true;ready=false;ticks=0;variant=0;started=SystemClock.elapsedRealtime();traffic=-1;reaction=0;if(mode()==4)loadPortrait();if(mode()==5)musicControl=new SpotifyControl(this);
+ private final Runnable loop=new Runnable(){public void run(){if(!active||!ready)return;safeDraw();if(active&&ready)h.postDelayed(this,mode()==1?1000:mode()==3?450:mode()==5?80:250);}};
+ @Override public IBinder onBind(Intent intent){active=true;ready=false;ticks=0;variant=0;started=SystemClock.elapsedRealtime();traffic=-1;reaction=0;if(mode()==4)loadPortrait();if(mode()==5){musicControl=new SpotifyControl(this);vinyl=new LiquidVinyl(this);musicControl.observe();}
   if(mode()==0){sensors=(SensorManager)getSystemService(SENSOR_SERVICE);if(sensors!=null){Sensor a=sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);if(a!=null)sensors.registerListener(this,a,SensorManager.SENSOR_DELAY_NORMAL);}}
-  gm=GlyphMatrixManager.getInstance(getApplicationContext());gm.init(new GlyphMatrixManager.Callback(){public void onServiceConnected(ComponentName n){if(!active||gm==null)return;gm.register(Glyph.DEVICE_23112);ready=true;h.removeCallbacks(loop);h.post(loop);}public void onServiceDisconnected(ComponentName n){ready=false;h.removeCallbacks(loop);}});return messenger.getBinder();
+  gm=GlyphMatrixManager.getInstance(getApplicationContext());gm.init(new GlyphMatrixManager.Callback(){public void onServiceConnected(ComponentName n){if(!active||gm==null)return;gm.register(Glyph.DEVICE_23112);ready=true;h.removeCallbacks(loop);h.post(loop);}public void onServiceDisconnected(ComponentName n){ready=false;h.removeCallbacks(loop);if(vinyl!=null)vinyl.release();}});return messenger.getBinder();
  }
- private void stop(){if(musicControl!=null){musicControl.close();musicControl=null;}releaseVoice();portrait=null;active=false;ready=false;h.removeCallbacks(loop);if(sensors!=null){sensors.unregisterListener(this);sensors=null;}if(gm!=null){try{gm.setMatrixFrame(new int[625]);gm.unInit();}catch(Exception ignored){}gm=null;}}
+ private void stop(){if(vinyl!=null){vinyl.release();vinyl=null;}if(musicControl!=null){musicControl.close();musicControl=null;}releaseVoice();portrait=null;active=false;ready=false;h.removeCallbacks(loop);if(sensors!=null){sensors.unregisterListener(this);sensors=null;}if(gm!=null){try{gm.setMatrixFrame(new int[625]);gm.unInit();}catch(Exception ignored){}gm=null;}}
  @Override public boolean onUnbind(Intent i){stop();return false;} @Override public void onDestroy(){stop();super.onDestroy();}
  public void onAccuracyChanged(Sensor s,int a){} public void onSensorChanged(SensorEvent e){float[] v=e.values;if(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]>400)reaction=SystemClock.elapsedRealtime()+2500;}
  private void dot(int x,int y,int b){if(x>=0&&x<25&&y>=0&&y<25&&(x-12)*(x-12)+(y-12)*(y-12)<=144)pixels[y*25+x]=Math.max(0,Math.min(255,b));}
