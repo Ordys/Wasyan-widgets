@@ -22,6 +22,9 @@ public final class AutoVinylService extends Service {
  private LiquidVinyl vinyl;
  private GlyphMatrixManager gm;
  private boolean ready,shown,running;
+ private int connectionGeneration;
+ private PowerManager.WakeLock wake;
+ private long wakeRenew;
  private long retryAt,nextScan,pausedAt,changedAt,duration;
  private String track="";
  private PlaybackState playback;
@@ -92,16 +95,18 @@ public final class AutoVinylService extends Service {
   Arrays.fill(pixels,0);
   vinyl.draw(pixels,playing,progress,prefs.getBoolean("audioReactive",true),prefs.getFloat("sensitivity",1f),Math.max(0,1-(now-changedAt)/550.0));
   gm.setAppMatrixFrame(pixels);shown=true;
+  if(playing&&now>=wakeRenew){try{if(wake==null){PowerManager pm=getSystemService(PowerManager.class);wake=pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"GlyphLab:AutoVinyl");wake.setReferenceCounted(false);}wake.acquire(600000L);wakeRenew=now+300000L;}catch(Exception ignored){wakeRenew=now+30000L;}}
  }
  private void connect(long now){
-  retryAt=now+6000;ready=false;
+  retryAt=now+6000;ready=false;final int generation=++connectionGeneration;
   final GlyphMatrixManager candidate=GlyphMatrixManager.getInstance(getApplicationContext());gm=candidate;
   candidate.init(new GlyphMatrixManager.Callback(){
-   public void onServiceConnected(ComponentName n){h.post(()->{if(!running||gm!=candidate||!toys.isEmpty())return;try{candidate.register(Glyph.DEVICE_23112);ready=true;}catch(Exception e){releaseMatrix();}});}
-   public void onServiceDisconnected(ComponentName n){h.post(()->{if(gm==candidate){releaseMatrix();retryAt=SystemClock.elapsedRealtime()+2000;}});}
+   public void onServiceConnected(ComponentName n){h.post(()->{if(!running||gm!=candidate||generation!=connectionGeneration||!toys.isEmpty())return;try{candidate.register(Glyph.DEVICE_23112);ready=true;}catch(Exception e){releaseMatrix();}});}
+   public void onServiceDisconnected(ComponentName n){h.post(()->{if(gm==candidate&&generation==connectionGeneration){releaseMatrix();retryAt=SystemClock.elapsedRealtime()+2000;}});}
   });
  }
  private void releaseMatrix(){
+  connectionGeneration++;if(wake!=null&&wake.isHeld())wake.release();wakeRenew=0;
   if(vinyl!=null)vinyl.release();ready=false;
   GlyphMatrixManager old=gm;gm=null;
   if(old!=null){try{if(shown)old.closeAppMatrix();}catch(Exception ignored){}try{old.unInit();}catch(Exception ignored){}}
