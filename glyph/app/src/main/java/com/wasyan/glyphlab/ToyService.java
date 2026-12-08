@@ -4,6 +4,9 @@ import android.content.*;
 import android.os.*;
 import android.net.TrafficStats;
 import android.hardware.*;
+import android.media.*;
+import android.net.Uri;
+import android.graphics.*;
 import com.nothing.ketchum.*;
 import java.util.Random;
 import java.util.Arrays;
@@ -13,20 +16,36 @@ public abstract class ToyService extends Service implements SensorEventListener 
  public static class Power extends ToyService { protected int mode(){return 1;} }
  public static class Radar extends ToyService { protected int mode(){return 2;} }
  public static class Doom extends ToyService { protected int mode(){return 3;} }
+ public static class Goyda extends ToyService { protected int mode(){return 4;} }
  protected abstract int mode();
+ private MediaPlayer voice; private int[] portrait;
+ private void releaseVoice(){if(voice!=null){try{voice.release();}catch(Exception ignored){}voice=null;}}
+ private void playVoice(){releaseVoice();String value=getSharedPreferences("goyda",0).getString("audio",null);if(value==null)return;try{
+  final MediaPlayer p=new MediaPlayer();voice=p;p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+  p.setDataSource(this,Uri.parse(value));AudioManager am=(AudioManager)getSystemService(AUDIO_SERVICE);if(am!=null)for(AudioDeviceInfo d:am.getDevices(AudioManager.GET_DEVICES_OUTPUTS))if(d.getType()==AudioDeviceInfo.TYPE_BUILTIN_SPEAKER){p.setPreferredDevice(d);break;}
+  p.setOnPreparedListener(m->{if(active&&voice==m){reaction=SystemClock.elapsedRealtime()+Math.max(300,m.getDuration());m.start();}});p.setOnCompletionListener(m->{if(voice==m)releaseVoice();});p.setOnErrorListener((m,w,e)->{if(voice==m)releaseVoice();return true;});p.prepareAsync();
+ }catch(Exception e){releaseVoice();android.util.Log.w("GlyphLab","Audio failed",e);}}
+ private void loadPortrait(){portrait=null;String value=getSharedPreferences("goyda",0).getString("photo",null);if(value==null)return;try{
+  ImageDecoder.Source source=ImageDecoder.createSource(getContentResolver(),Uri.parse(value));Bitmap b=ImageDecoder.decodeBitmap(source,(decoder,info,src)->{int w=info.getSize().getWidth(),h=info.getSize().getHeight();int side=Math.min(w,h);decoder.setTargetSize(Math.max(1,Math.round(w*64f/Math.max(w,h))),Math.max(1,Math.round(h*64f/Math.max(w,h))));decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);});
+  int side=Math.min(b.getWidth(),b.getHeight());Bitmap crop=Bitmap.createBitmap(b,(b.getWidth()-side)/2,(b.getHeight()-side)/2,side,side);Bitmap small=Bitmap.createScaledBitmap(crop,25,25,true);portrait=new int[625];for(int y=0;y<25;y++)for(int x=0;x<25;x++){int c=small.getPixel(x,y);int lum=(Color.red(c)*299+Color.green(c)*587+Color.blue(c)*114)/1000;portrait[y*25+x]=Math.min(255,Math.max(0,(lum-28)*255/199));} 
+ }catch(Exception e){portrait=null;android.util.Log.w("GlyphLab","Portrait failed",e);}}
+ private void goyda(long now){if(portrait!=null){for(int y=0;y<25;y++)for(int x=0;x<25;x++)dot(x,y,portrait[y*25+x]);}
+ else{sprite(new String[]{"000011111110000","000111111111000","001111111111100","001100000001100","001001000100100","001111101111100","001100111001100","001100010001100","001100000001100","000100111001000","000110000011000","000011111110000","000001111100000","000111111111000","011111111111110"},5,4,1,210);if(now<reaction){line(10,13,14,13,255);line(10,16,14,16,255);dot(10,14,255);dot(14,14,255);dot(10,15,255);dot(14,15,255);}}
+ if(now<reaction){for(int a=0;a<360;a+=20){double z=Math.toRadians(a+ticks*8);dot(12+(int)Math.round(11*Math.cos(z)),12+(int)Math.round(11*Math.sin(z)),255);}}}
+
  private final Handler h=new Handler(Looper.getMainLooper());
  private final Random rng=new Random();
  private GlyphMatrixManager gm; private boolean active,ready; private int ticks,variant; private long reaction,started,traffic=-1,lastTrafficTime;
  private double rate; private SensorManager sensors; private int[] pixels=new int[625];
  private final Messenger messenger=new Messenger(new Handler(Looper.getMainLooper()){
- @Override public void handleMessage(Message msg){if(msg.what==GlyphToy.MSG_GLYPH_TOY && GlyphToy.EVENT_CHANGE.equals(msg.getData().getString(GlyphToy.MSG_GLYPH_TOY_DATA))){variant++; reaction=SystemClock.elapsedRealtime()+3000;if(ready) safeDraw();}else super.handleMessage(msg);}
+ @Override public void handleMessage(Message msg){if(msg.what==GlyphToy.MSG_GLYPH_TOY && GlyphToy.EVENT_CHANGE.equals(msg.getData().getString(GlyphToy.MSG_GLYPH_TOY_DATA))){if(!active)return;variant++; reaction=SystemClock.elapsedRealtime()+3000;if(mode()==4)playVoice();if(ready) safeDraw();}else super.handleMessage(msg);}
  });
  private final Runnable loop=new Runnable(){public void run(){if(!active||!ready)return;safeDraw();if(active&&ready)h.postDelayed(this,mode()==1?1000:mode()==3?450:250);}};
- @Override public IBinder onBind(Intent intent){active=true;ready=false;ticks=0;variant=0;started=SystemClock.elapsedRealtime();traffic=-1;reaction=0;
+ @Override public IBinder onBind(Intent intent){active=true;ready=false;ticks=0;variant=0;started=SystemClock.elapsedRealtime();traffic=-1;reaction=0;if(mode()==4)loadPortrait();
   if(mode()==0){sensors=(SensorManager)getSystemService(SENSOR_SERVICE);if(sensors!=null){Sensor a=sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);if(a!=null)sensors.registerListener(this,a,SensorManager.SENSOR_DELAY_NORMAL);}}
   gm=GlyphMatrixManager.getInstance(getApplicationContext());gm.init(new GlyphMatrixManager.Callback(){public void onServiceConnected(ComponentName n){if(!active||gm==null)return;gm.register(Glyph.DEVICE_23112);ready=true;h.removeCallbacks(loop);h.post(loop);}public void onServiceDisconnected(ComponentName n){ready=false;h.removeCallbacks(loop);}});return messenger.getBinder();
  }
- private void stop(){active=false;ready=false;h.removeCallbacks(loop);if(sensors!=null){sensors.unregisterListener(this);sensors=null;}if(gm!=null){try{gm.setMatrixFrame(new int[625]);gm.unInit();}catch(Exception ignored){}gm=null;}}
+ private void stop(){releaseVoice();portrait=null;active=false;ready=false;h.removeCallbacks(loop);if(sensors!=null){sensors.unregisterListener(this);sensors=null;}if(gm!=null){try{gm.setMatrixFrame(new int[625]);gm.unInit();}catch(Exception ignored){}gm=null;}}
  @Override public boolean onUnbind(Intent i){stop();return false;} @Override public void onDestroy(){stop();super.onDestroy();}
  public void onAccuracyChanged(Sensor s,int a){} public void onSensorChanged(SensorEvent e){float[] v=e.values;if(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]>400)reaction=SystemClock.elapsedRealtime()+2500;}
  private void dot(int x,int y,int b){if(x>=0&&x<25&&y>=0&&y<25&&(x-12)*(x-12)+(y-12)*(y-12)<=144)pixels[y*25+x]=Math.max(0,Math.min(255,b));}
@@ -37,7 +56,7 @@ public abstract class ToyService extends Service implements SensorEventListener 
  private void number(String s,int y){int x=(25-(s.length()*4-1))/2;for(char c:s.toCharArray()){String f=c>='0'&&c<='9'?FONT[c-'0']:c=='W'?"101101101111101":c=='-'?"000000111000000":c=='%'?"101001010100101":"000000000000000";for(int i=0;i<15;i++)if(f.charAt(i)=='1')dot(x+i%3,y+i/3,255);x+=4;}}
  private Intent battery(){return registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));}
  private void safeDraw(){try{draw();}catch(Exception e){android.util.Log.w("GlyphLab","Frame failed",e);}}
- private void draw() throws GlyphException {Arrays.fill(pixels,0);ticks++;long now=SystemClock.elapsedRealtime();switch(mode()){case 0:pet(now);break;case 1:power();break;case 2:radar(now);break;case 3:doom();break;}gm.setMatrixFrame(pixels);}
+ private void draw() throws GlyphException {Arrays.fill(pixels,0);ticks++;long now=SystemClock.elapsedRealtime();switch(mode()){case 0:pet(now);break;case 1:power();break;case 2:radar(now);break;case 3:doom();break;case 4:goyda(now);break;}gm.setMatrixFrame(pixels);}
  private void pet(long now){Intent b=battery();int level=b==null?100:b.getIntExtra(BatteryManager.EXTRA_LEVEL,100);int temp=b==null?0:b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,0);boolean charging=b!=null&&b.getIntExtra(BatteryManager.EXTRA_PLUGGED,0)!=0;
   boolean surprised=now<reaction, sleepy=now-started>45000, blink=ticks%20==0||sleepy;
   ring(10,55);line(5,6,7,3,200);line(17,3,19,6,200);
