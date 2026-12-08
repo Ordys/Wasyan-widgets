@@ -21,6 +21,16 @@ jobs:
         run: |
           mkdir -p glyph/app/libs
           curl --fail --location --retry 3 https://raw.githubusercontent.com/Nothing-Developer-Programme/GlyphMatrix-Developer-Kit/main/glyph-matrix-sdk-2.0.aar -o glyph/app/libs/GlyphMatrixSDK.aar
+      - name: Prepare default Goyda media
+        run: |
+          mkdir -p glyph/app/src/main/res/raw glyph/app/src/main/res/drawable-nodpi
+          curl --fail --location --retry 3 --max-time 40 'https://www.myinstants.com/media/sounds/goida-okhlobystin.mp3' -o /tmp/goyda.mp3
+          curl --fail --location --retry 3 --max-time 40 'https://cs12.pikabu.ru/post_img/2022/10/08/9/og_og_1665240615275760507.jpg' -o /tmp/goyda.jpg
+          ffmpeg -hide_banner -loglevel error -y -i /tmp/goyda.mp3 -t 3 -ac 1 -ar 44100 -b:a 96k glyph/app/src/main/res/raw/goyda_default.mp3
+          python3 -m pip install --quiet Pillow
+          python3 -c 'from PIL import Image,ImageOps; im=Image.open("/tmp/goyda.jpg").convert("L"); w,h=im.size; im=im.crop((int(w*.27),int(h*.03),int(w*.79),int(h*.55))); im=ImageOps.autocontrast(im.resize((25,25),Image.Resampling.LANCZOS)); im.save("glyph/app/src/main/res/drawable-nodpi/goyda_default.png")'
+          test -s glyph/app/src/main/res/raw/goyda_default.mp3
+          test -s glyph/app/src/main/res/drawable-nodpi/goyda_default.png
       - run: gradle -p glyph :app:assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
