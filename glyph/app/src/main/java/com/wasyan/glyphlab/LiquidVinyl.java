@@ -12,7 +12,7 @@ final class LiquidVinyl {
  private Visualizer visualizer;
  private byte[] fft;
  private long retryAt,lastSignal,lastFrame;
- private double low,mid,high,phase;
+ private double low,mid,high,phase,renderLow,renderMid,renderHigh;
  private boolean signal;
  LiquidVinyl(Context c){context=c;}
  private static double clamp(double x){return Math.max(0,Math.min(1,x));}
@@ -61,9 +61,12 @@ final class LiquidVinyl {
   double dt=lastFrame==0?.08:Math.min(.15,(now-lastFrame)/1000.0);lastFrame=now;
   if(playing){phase+=dt;capture(now,audio);}
   else release();
-  double l=playing?(signal?clamp(low*sensitivity):.22+.16*Math.sin(phase*3.1)):0;
-  double m=playing?(signal?clamp(mid*sensitivity):.3+.16*Math.cos(phase*2.7)):0;
-  double h=playing?(signal?clamp(high*sensitivity):.12):0;
+  if(playing){
+   renderLow=signal?clamp(low*sensitivity):.22+.16*Math.sin(phase*3.1);
+   renderMid=signal?clamp(mid*sensitivity):.3+.16*Math.cos(phase*2.7);
+   renderHigh=signal?clamp(high*sensitivity):.12;
+  }
+  double l=renderLow,m=renderMid,h=renderHigh;
   for(int y=-12;y<=12;y++)for(int x=-12;x<=12;x++){
    double r=Math.hypot(x,y);if(r>12)continue;
    double a=Math.atan2(y,x);
