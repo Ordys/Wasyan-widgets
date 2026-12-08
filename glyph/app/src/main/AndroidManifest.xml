@@ -3,6 +3,9 @@
 <uses-permission android:name="android.permission.INTERNET"/>
 <uses-permission android:name="android.permission.RECORD_AUDIO"/>
 <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 <queries><package android:name="com.spotify.music"/><package android:name="com.nothing.thirdparty"/></queries>
 <application android:label="Wasyan Glyph Lab" android:icon="@drawable/pet" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
 <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
@@ -12,5 +15,7 @@
 <service android:name=".ToyService$Doom" android:exported="true"><intent-filter><action android:name="com.nothing.glyph.TOY"/></intent-filter><meta-data android:name="com.nothing.glyph.toy.name" android:resource="@string/doom"/><meta-data android:name="com.nothing.glyph.toy.image" android:resource="@drawable/doom"/><meta-data android:name="com.nothing.glyph.toy.summary" android:resource="@string/doom_summary"/><meta-data android:name="com.nothing.glyph.toy.longpress" android:value="1"/></service>
 <service android:name=".ToyService$Goyda" android:exported="true"><intent-filter><action android:name="com.nothing.glyph.TOY"/></intent-filter><meta-data android:name="com.nothing.glyph.toy.name" android:resource="@string/goyda"/><meta-data android:name="com.nothing.glyph.toy.image" android:resource="@drawable/goyda"/><meta-data android:name="com.nothing.glyph.toy.summary" android:resource="@string/goyda_summary"/><meta-data android:name="com.nothing.glyph.toy.longpress" android:value="1"/></service>
 <activity android:name=".SpotifySettings" android:exported="false"/>
+<service android:name=".SpotifySessionAccess" android:label="Glyph Spotify — доступ к медиасессии" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"><intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter></service>
+<service android:name=".AutoVinylService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled local music visualization on external Glyph Matrix"/></service>
 <service android:name=".ToyService$Music" android:exported="true"><intent-filter><action android:name="com.nothing.glyph.TOY"/></intent-filter><meta-data android:name="com.nothing.glyph.toy.name" android:resource="@string/music"/><meta-data android:name="com.nothing.glyph.toy.image" android:resource="@drawable/music"/><meta-data android:name="com.nothing.glyph.toy.summary" android:resource="@string/music_summary"/><meta-data android:name="com.nothing.glyph.toy.longpress" android:value="1"/></service>
 </application></manifest>
