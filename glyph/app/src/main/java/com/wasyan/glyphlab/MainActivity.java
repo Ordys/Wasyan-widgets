@@ -26,8 +26,10 @@ public class MainActivity extends Activity {
   Button photo=new Button(this);photo.setText("Выбрать портрет");root.addView(photo);photo.setOnClickListener(v->choose(501,"image/*"));
   Button audio=new Button(this);audio.setText("Выбрать аудио");root.addView(audio);audio.setOnClickListener(v->choose(502,"audio/*"));
   Button listen=new Button(this);listen.setText("Проверить звук");root.addView(listen);listen.setOnClickListener(v->previewAudio());
+  text(root,"06 / GLYPH SPOTIFY\nУдержание: запуск коллекции или следующий трек. Требуется однократная настройка Spotify.",18,Color.WHITE);
+  Button music=new Button(this);music.setText("Настроить Spotify");root.addView(music);music.setOnClickListener(v->startActivity(new Intent(this,SpotifySettings.class)));
   Button a=new Button(this);a.setText("Открыть Glyph Toys");root.addView(a);a.setOnClickListener(v->{try{startActivity(new Intent().setComponent(new ComponentName("com.nothing.thirdparty","com.nothing.thirdparty.matrix.toys.manager.ToysManagerActivity")));}catch(Exception e){Toast.makeText(this,"Откройте настройки → Glyph Interface → Glyph Toys",Toast.LENGTH_LONG).show();}});
-  text(root,"v0.3 / Phone (3) / экспериментальная версия. Добавьте игрушки в активный список. Короткое касание переключает их.",14,0xffbbbbbb);
+  text(root,"v0.4 / Phone (3) / экспериментальная версия. Добавьте игрушки в активный список. Короткое касание переключает их.",14,0xffbbbbbb);
  }
  void text(LinearLayout r,String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setPadding(0,0,0,28);r.addView(t);}
 }
