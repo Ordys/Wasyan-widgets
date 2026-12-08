@@ -49,7 +49,7 @@ final class SpotifyControl {
   try{
    SpotifyAppRemote.connect(context,new ConnectionParams.Builder(id).setRedirectUri(REDIRECT).showAuthView(auth).build(),new Connector.ConnectionListener(){
     @Override public void onConnected(SpotifyAppRemote value){if(closed||generation!=gen){SpotifyAppRemote.disconnect(value);return;}connecting=false;remote=value;status=0;
-     sub=remote.getPlayerApi().subscribeToPlayerState();sub.setEventCallback(this::accept);sub.setErrorCallback(e->{if(!closed)fail(e);});h.removeCallbacks(refresh);h.post(refresh);success.run();if(pendingPress){pendingPress=false;press();}}
+     sub=remote.getPlayerApi().subscribeToPlayerState();sub.setEventCallback(SpotifyControl.this::accept);sub.setErrorCallback(e->{if(!closed)fail(e);});h.removeCallbacks(refresh);h.post(refresh);success.run();if(pendingPress){pendingPress=false;press();}}
     @Override public void onFailure(Throwable e){if(!closed&&generation==gen){fail(e);failure.run();}}
    });
    h.postDelayed(()->{if(!closed&&connecting&&generation==gen){generation++;fail(new IllegalStateException("Spotify connection timed out"));failure.run();}},auth?120000:12000);
