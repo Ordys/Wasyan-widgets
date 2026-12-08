@@ -21,6 +21,10 @@ jobs:
         run: |
           mkdir -p glyph/app/libs
           curl --fail --location --retry 3 https://raw.githubusercontent.com/Nothing-Developer-Programme/GlyphMatrix-Developer-Kit/main/glyph-matrix-sdk-2.0.aar -o glyph/app/libs/GlyphMatrixSDK.aar
+      - name: Fetch official Spotify App Remote SDK
+        run: |
+          curl --fail --location --retry 3 'https://github.com/spotify/android-sdk/releases/download/v0.8.0-appremote_v2.1.0-auth/spotify-app-remote-release-0.8.0.aar' -o glyph/app/libs/spotify-app-remote.aar
+          unzip -tq glyph/app/libs/spotify-app-remote.aar
       - name: Prepare default Goyda media
         run: |
           mkdir -p glyph/app/src/main/res/raw glyph/app/src/main/res/drawable-nodpi
