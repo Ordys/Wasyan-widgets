@@ -10,7 +10,7 @@ import java.security.MessageDigest;
 import java.util.Locale;
 
 public class SpotifySettings extends Activity {
- private EditText client,collection; private CheckBox shuffle,reactive; private SeekBar sensitivity; private TextView status; private SpotifyControl control;
+ private CheckBox autoVinyl; private TextView autoStatus; private EditText client,collection; private CheckBox shuffle,reactive; private SeekBar sensitivity; private TextView status; private SpotifyControl control;
  private String fingerprint(){try{
   PackageInfo p=getPackageManager().getPackageInfo(getPackageName(),PackageManager.GET_SIGNING_CERTIFICATES);
   byte[] hash=MessageDigest.getInstance("SHA-1").digest(p.signingInfo.getApkContentsSigners()[0].toByteArray());
@@ -48,10 +48,33 @@ public class SpotifySettings extends Activity {
    public void onStartTrackingTouch(SeekBar s){}
    public void onStopTrackingTouch(SeekBar s){}
   });
+  text(l,"АВТОМАТИЧЕСКАЯ ВИЗУАЛИЗАЦИЯ",22);
+  text(l,"Liquid Time Vinyl включается при воспроизведении Spotify, даже без выбора Glyph Toy. Для определения состояния трека нужен доступ к уведомлениям. Другие уведомления не читаются и не сохраняются.",14);
+  autoVinyl=new CheckBox(this);autoVinyl.setTextColor(Color.WHITE);autoVinyl.setText("Автоматически показывать Liquid Time Vinyl");autoVinyl.setChecked(p.getBoolean("autoVinyl",false));l.addView(autoVinyl);
+  autoStatus=new TextView(this);autoStatus.setTextColor(Color.WHITE);l.addView(autoStatus);
+  Button access=new Button(this);access.setText("Разрешить доступ к уведомлениям");l.addView(access);
+  access.setOnClickListener(v->openNotificationAccess());
+  autoVinyl.setOnCheckedChangeListener((v,checked)->{
+   p.edit().putBoolean("autoVinyl",checked).apply();
+   if(checked&&!AutoVinylService.allowed(this)){openNotificationAccess();return;}
+   syncAuto();
+   if(checked&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},52);
+  });
   status=new TextView(this);status.setTextColor(Color.WHITE);l.addView(status);
   Button auth=new Button(this);auth.setText("Сохранить и подключить Spotify");l.addView(auth);auth.setOnClickListener(v->{if(!save())return;if(control!=null)control.close();control=new SpotifyControl(this);status.setText("Подключение…");control.authorize(()->status.setText("Spotify подключён. Теперь активируйте Glyph Spotify."),()->status.setText("Ошибка: "+control.error()));});
   Button test=new Button(this);test.setText("Тест запуска музыки");l.addView(test);test.setOnClickListener(v->{if(!save())return;if(control==null)control=new SpotifyControl(this);control.press();status.setText("Команда отправлена. Проверьте воспроизведение.");});
  }
+ private void openNotificationAccess(){try{startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}catch(Exception e){Toast.makeText(this,"Откройте настройки доступа к уведомлениям Android",Toast.LENGTH_LONG).show();}}
+ private void syncAuto(){
+  if(autoVinyl==null)return;
+  boolean enabled=getSharedPreferences("spotify",0).getBoolean("autoVinyl",false);
+  Intent intent=new Intent(this,AutoVinylService.class);
+  if(!enabled){stopService(intent);autoStatus.setText("Автозапуск выключен");return;}
+  if(!AutoVinylService.allowed(this)){stopService(intent);autoStatus.setText("Требуется доступ к уведомлениям");return;}
+  try{startForegroundService(intent);autoStatus.setText("Автозапуск включён. Запустите музыку в Spotify.");}
+  catch(Exception e){autoStatus.setText("Не удалось запустить фоновую службу: "+e.getMessage());}
+ }
+ @Override protected void onResume(){super.onResume();if(autoVinyl!=null){autoVinyl.setChecked(getSharedPreferences("spotify",0).getBoolean("autoVinyl",false));syncAuto();}}
  private void audioPermission(){
   if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},51);
   else Toast.makeText(this,"Разрешение уже предоставлено",Toast.LENGTH_SHORT).show();
